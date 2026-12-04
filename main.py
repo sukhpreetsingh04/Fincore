@@ -1,11 +1,16 @@
 from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel
 
 app = FastAPI()
 
-transaction_data = [
-   {"id" : 1, "title" : "Monthly Salary", "amount" : 45000, "type" : "income"}, 
-   {"id" : 2, "title" : "Groceries", "amount": 2500, "type" : "expense"} 
-]
+class Transaction(BaseModel):
+    id: int
+    amount: float
+    type: str
+    category: str
+    description: str
+
+my_transactions = []
 
 @app.get("/")
 def root():
@@ -17,12 +22,18 @@ def check_api_health():
 
 @app.get("/transactions")
 def get_transactions():
-    return transaction_data 
+    return my_transactions
+
+@app.post("/createtransactions", status_code = 201)
+def create_transactions(transact: Transaction):
+    my_transactions.append(transact.model_dump())
+    return {"message" : "Transaction recieved", "data" : transact}
+
 
 @app.get("/transactions/{transaction_id}")
 def get_transactions_by_id(transaction_id: int):
     
-    for transaction in transaction_data:
+    for transaction in my_transactions:
         if transaction["id"] == transaction_id:
             return transaction
     raise HTTPException(status_code = 404, detail = "Transaction not found")
