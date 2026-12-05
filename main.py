@@ -25,15 +25,23 @@ def get_transactions():
     return my_transactions
 
 @app.post("/createtransactions", status_code = 201)
-def create_transactions(transact: Transaction):
-    my_transactions.append(transact.model_dump())
-    return {"message" : "Transaction recieved", "data" : transact}
+def create_transactions(transact: list[Transaction]):
+    my_transactions.extend(transact)
+    return transact
 
 
 @app.get("/transactions/{transaction_id}")
 def get_transactions_by_id(transaction_id: int):
     
     for transaction in my_transactions:
-        if transaction["id"] == transaction_id:
+        if transaction.id == transaction_id:
             return transaction
+    raise HTTPException(status_code = 404, detail = "Transaction not found")
+
+@app.delete("/transactions/{transaction_id}")
+def delete_transactions_by_id(transaction_id: int):
+    for transaction in my_transactions:
+        if transaction.id == transaction_id:
+            my_transactions.remove(transaction)
+            return {"message" : "Transaction deleted successfully"}
     raise HTTPException(status_code = 404, detail = "Transaction not found")
