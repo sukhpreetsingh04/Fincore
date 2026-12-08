@@ -9,6 +9,12 @@ class Transaction(BaseModel):
     type: str
     category: str
     description: str
+    
+class UpdateTransaction(BaseModel):
+    amount: float | None = None
+    type: str | None = None
+    category: str | None = None
+    description: str | None = None
 
 my_transactions = []
 
@@ -45,3 +51,15 @@ def delete_transactions_by_id(transaction_id: int):
             my_transactions.remove(transaction)
             return {"message" : "Transaction deleted successfully"}
     raise HTTPException(status_code = 404, detail = "Transaction not found")
+
+@app.patch("/transactions/updatetransaction/{transaction_id}")
+def update_transactions(transaction_id: int, transact: UpdateTransaction):
+    stored_transact = next((t for t in my_transactions if t.id == transaction_id), None)
+    
+    if not stored_transact:
+        raise HTTPException(status_code=404, detail="Transaction not found!")
+    
+    update_transact = transact.model_dump(exclude_unset=True)
+    for key, value in update_transact.items():
+        setattr(stored_transact, key, value)
+    return stored_transact
