@@ -1,8 +1,10 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Depends
+from psycopg import Connection
+from database import get_db_connection
 from pydantic import BaseModel, Field
 import uuid
 import secrets
-
+    
 app = FastAPI()
 
 def generate_short_ref() -> str:
@@ -74,3 +76,15 @@ def delete_transaction(identifier: str):
     my_transactions.remove(stored_transact)
     return {"message": "Transaction deleted successfully"}
 
+@app.get("/db-check")
+def database_check(
+    connection: Connection = Depends(get_db_connection)
+):
+    cursor = connection.execute("SELECT 1")
+
+    result = cursor.fetchone()
+
+    return {
+        "database": "connected",
+        "test_query": result[0]
+    }
