@@ -42,3 +42,4 @@ Thumbs.db
 # Python type checking
 .mypy_cache/
 .pyright/
+database_practice.py
