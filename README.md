@@ -6,15 +6,21 @@ The project is currently in its early development stage, focusing on understandi
 
 ## Current Implementation
 
-The current implementation establishes a basic REST API using **FastAPI**, with the following features:
+The current implementation establishes a REST API using **FastAPI**, with the following features:
 
 - **Root Endpoint (`/`)** – Returns basic application information, including its name, version, and running status.
 - **Health Endpoint (`/health`)** – Provides a basic API health response.
-- **Transaction Model** – Defines a structured transaction model using Pydantic, including fields for ID, amount, type, category, and description.
-- **In-Memory Storage** – Stores transaction records in memory for temporary data management without requiring a database.
-- **Transaction Management** – Supports handling transaction data dynamically through API endpoints.
+- **Transaction Models** – Uses Pydantic models to structure transaction data and separate user-provided fields from backend-generated attributes.
+- **Automatic Transaction Identification** – Generates unique transaction IDs using UUID version 7 and human-readable reference IDs for transaction identification.
+- **In-Memory Storage** – Stores transaction records in a Python list for temporary data management without requiring a database.
+- **Create Transactions** – Supports creating multiple transaction records through a single POST request.
+- **Retrieve Transactions** – Supports retrieving all transactions or an individual transaction using its UUID or reference ID.
+- **Update Transactions** – Implements partial updates using the PATCH method, allowing users to modify selected transaction fields.
+- **Delete Transactions** – Allows users to remove individual transaction records.
+- **Reusable Transaction Lookup** – Uses a shared lookup function to find transactions and handle missing records.
+- **HTTP Error Handling** – Uses HTTP exceptions to return appropriate error responses when transactions cannot be found.
 
-The current implementation focuses on understanding REST API development, request validation, data handling, and testing API endpoints before introducing persistent database storage.
+The current implementation focuses on REST API development, CRUD operations, request validation, UUID-based identification, reusable functions, and HTTP status codes before introducing persistent database storage.
 
 ## Tech Stack
 
