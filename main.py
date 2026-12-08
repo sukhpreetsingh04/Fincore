@@ -1,4 +1,4 @@
-from fastapi import FastAPI, HTTPException, Depends
+from fastapi import FastAPI, HTTPException, Depends, Request
 from psycopg import Connection
 from database import get_db_connection
 from pydantic import BaseModel, Field
@@ -34,10 +34,27 @@ class UpdateTransaction(BaseModel):
     description: str | None = None
 
 my_transactions: list[Transaction] = []
+active_processes = [0]
+
+@app.middleware("http")
+async def track_active_requests(request: Request, call_next):
+    if request.url.path != "/":
+        active_processes[0] += 1
+        try:
+            response = await call_next(request)
+            return response
+        finally:
+            active_processes[0] -= 1
+            
+    return await call_next(request)
 
 @app.get("/")
 def root():
-    return {"application" : "Fincore", "version" : "1.0.0", "status" : "running"}
+    return {
+        "application": "Fincore",
+        "version": "1.0.0",
+        "status": "running" if active_processes[0] > 0 else "idle"
+    }
 
 @app.get("/health")
 def check_api_health():
@@ -48,13 +65,17 @@ def get_transactions():
     for row in database.rows:
         my_transactions.append(row)
     return my_transactions
-
+     
 # Create a Transaction
-@app.post("/createtransactions", response_model=list[Transaction], status_code = 201)
+@app.post("/createtransactions", response_model=list[Transaction], status_code=201)
 def create_transactions(transact: list[TransactionCreate]):
-    new_transactions = [Transaction(**t.model_dump()) for t in transact]
-    my_transactions.extend(new_transactions)
-    return new_transactions
+    active_processes[0] += 1
+    try:
+        new_transactions = [Transaction(**t.model_dump()) for t in transact]
+        my_transactions.extend(new_transactions)
+        return new_transactions
+    finally:
+        active_processes[0] -= 1
 
 # Access a Transaction by it's ID
 @app.get("/transactions/{identifier}", response_model=Transaction)
