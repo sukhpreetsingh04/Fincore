@@ -1,14 +1,28 @@
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+import uuid
+import secrets
 
 app = FastAPI()
 
-class Transaction(BaseModel):
-    id: int
+def generate_short_ref() -> str:
+    return f"TXN-{secrets.token_hex(3).upper()}"
+
+def find_transaction(identifier: str) -> Transaction:
+    for transaction in my_transactions:
+        if str(transaction.id) == identifier or transaction.reference_id.lower() == identifier.lower():
+            return transaction
+    raise HTTPException(status_code=404, detail="Transaction not found")
+
+class TransactionCreate(BaseModel):
     amount: float
     type: str
     category: str
     description: str
+    
+class Transaction(TransactionCreate):
+    id: uuid.UUID = Field(default_factory=uuid.uuid7)
+    reference_id: str = Field(default_factory=generate_short_ref)
     
 class UpdateTransaction(BaseModel):
     amount: float | None = None
@@ -16,7 +30,7 @@ class UpdateTransaction(BaseModel):
     category: str | None = None
     description: str | None = None
 
-my_transactions = []
+my_transactions: list[Transaction] = []
 
 @app.get("/")
 def root():
@@ -30,36 +44,33 @@ def check_api_health():
 def get_transactions():
     return my_transactions
 
-@app.post("/createtransactions", status_code = 201)
-def create_transactions(transact: list[Transaction]):
-    my_transactions.extend(transact)
-    return transact
+# Create a Transaction
+@app.post("/createtransactions", response_model=list[Transaction], status_code = 201)
+def create_transactions(transact: list[TransactionCreate]):
+    new_transactions = [Transaction(**t.model_dump()) for t in transact]
+    my_transactions.extend(new_transactions)
+    return new_transactions
 
+# Access a Transaction by it's ID
+@app.get("/transactions/{identifier}", response_model=Transaction)
+def get_transaction(identifier: str):
+    return find_transaction(identifier)
 
-@app.get("/transactions/{transaction_id}")
-def get_transactions_by_id(transaction_id: int):
+# Update specific details of Transaction by it's ID
+@app.patch("/transactions/{identifier}", response_model=Transaction)
+def update_transaction(identifier: str, transact: UpdateTransaction):
+    stored_transact = find_transaction(identifier)
     
-    for transaction in my_transactions:
-        if transaction.id == transaction_id:
-            return transaction
-    raise HTTPException(status_code = 404, detail = "Transaction not found")
-
-@app.delete("/transactions/{transaction_id}")
-def delete_transactions_by_id(transaction_id: int):
-    for transaction in my_transactions:
-        if transaction.id == transaction_id:
-            my_transactions.remove(transaction)
-            return {"message" : "Transaction deleted successfully"}
-    raise HTTPException(status_code = 404, detail = "Transaction not found")
-
-@app.patch("/transactions/updatetransaction/{transaction_id}")
-def update_transactions(transaction_id: int, transact: UpdateTransaction):
-    stored_transact = next((t for t in my_transactions if t.id == transaction_id), None)
-    
-    if not stored_transact:
-        raise HTTPException(status_code=404, detail="Transaction not found!")
-    
-    update_transact = transact.model_dump(exclude_unset=True)
-    for key, value in update_transact.items():
+    update_data = transact.model_dump(exclude_unset=True)
+    for key, value in update_data.items():
         setattr(stored_transact, key, value)
+        
     return stored_transact
+
+# Delete a Transaction
+@app.delete("/transactions/{identifier}")
+def delete_transaction(identifier: str):
+    stored_transact = find_transaction(identifier)
+    my_transactions.remove(stored_transact)
+    return {"message": "Transaction deleted successfully"}
+
