@@ -4,7 +4,8 @@ from database import get_db_connection
 from pydantic import BaseModel, Field
 import uuid
 import secrets
-    
+import database
+
 app = FastAPI()
 
 def generate_short_ref() -> str:
@@ -44,6 +45,8 @@ def check_api_health():
 
 @app.get("/transactions")
 def get_transactions():
+    for row in database.rows:
+        my_transactions.append(row)
     return my_transactions
 
 # Create a Transaction
