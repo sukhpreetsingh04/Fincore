@@ -18,7 +18,7 @@ class TransactionCreate(BaseModel):
     amount: float
     type: str
     category: str
-    description: str
+    description: str | None = None
     
 class Transaction(TransactionCreate):
     id: uuid.UUID = Field(default_factory=uuid.uuid7)
