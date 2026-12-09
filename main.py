@@ -13,7 +13,7 @@ def generate_short_ref() -> str:
 
 def find_transaction(identifier: str) -> Transaction:
     for transaction in my_transactions:
-        if str(transaction.id) == identifier or transaction.reference_id.lower() == identifier.lower():
+        if str(transaction["id"]) == identifier or transaction["reference_id"].lower() == identifier.lower():
             return transaction
     raise HTTPException(status_code=404, detail="Transaction not found")
 
@@ -90,6 +90,7 @@ def update_transaction(identifier: str, transact: UpdateTransaction):
     update_data = transact.model_dump(exclude_unset=True)
     for key, value in update_data.items():
         setattr(stored_transact, key, value)
+        
         
     return stored_transact
 

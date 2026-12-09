@@ -1,4 +1,5 @@
 from contextlib import contextmanager
+from psycopg.rows import dict_row
 import os
 import psycopg
 
@@ -11,6 +12,7 @@ def get_db_connection():
         host="172.19.192.1",
         port=5432,
         connect_timeout=5,
+        row_factory = dict_row
     )
     try:
         yield conn
