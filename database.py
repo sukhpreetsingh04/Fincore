@@ -1,6 +1,6 @@
 import os
 from sqlalchemy import create_engine, URL
-from sqlalchemy import UUID, String, Text, MetaData, Table, Column, Numeric, text, insert
+from sqlalchemy import UUID, String, Text, MetaData, Table, Column, Numeric, text
 
 database_url = URL.create(
     drivername="postgresql+psycopg",
