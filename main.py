@@ -1,5 +1,7 @@
 from fastapi import FastAPI, HTTPException, Depends, Request
 from psycopg import Connection
+from sqlalchemy import text
+from sqlalchemy.engine import Connection
 from database import get_db_connection
 from pydantic import BaseModel, Field
 import uuid
@@ -36,6 +38,20 @@ class UpdateTransaction(BaseModel):
 my_transactions: list[Transaction] = []
 active_processes = [0]
 
+def get_database_status(connection: Connection) -> dict:
+    try:
+        cursor = connection.execute(text("SELECT 1"))
+        result = cursor.fetchone()
+        return {
+            "status": "connected",
+            "test_query": result[0] if result else None,
+        }
+    except Exception as exc:
+        return {
+            "status": "not connected",
+            "error": str(exc),
+        }   
+
 @app.middleware("http")
 async def track_active_requests(request: Request, call_next):
     if request.url.path != "/":
@@ -55,10 +71,19 @@ def root():
         "version": "1.0.0",
         "status": "running" if active_processes[0] > 0 else "idle"
     }
+    
+@app.get("/db-check")
+def database_check(connection: Connection = Depends(get_db_connection)):
+    db_info = get_database_status(connection)
+    return {
+        "database": db_info["status"],
+        "test_query": db_info.get("test_query"),    
+    }
 
 @app.get("/health")
-def check_api_health():
-    return {"status" : "healthy", "database" : "connected"}
+def check_api_health(connection: Connection = Depends(get_db_connection)):
+    db_info = get_database_status(connection)
+    return {"status" : "healthy", "database" : db_info["status"]}
 
 @app.get("/transactions")
 def get_transactions():
@@ -100,16 +125,3 @@ def delete_transaction(identifier: str):
     stored_transact = find_transaction(identifier)
     my_transactions.remove(stored_transact)
     return {"message": "Transaction deleted successfully"}
-
-@app.get("/db-check")
-def database_check(
-    connection: Connection = Depends(get_db_connection)
-):
-    cursor = connection.execute("SELECT 1")
-
-    result = cursor.fetchone()
-
-    return {
-        "database": "connected",
-        "test_query": result[0]
-    }
