@@ -1,20 +1,18 @@
-from contextlib import contextmanager
-from psycopg.rows import dict_row
 import os
-import psycopg
+from sqlalchemy import create_engine, URL
+from sqlalchemy import Connection
+
+database_url = URL.create(
+    drivername="postgresql+psycopg",
+    username="fincore_app",
+    password=os.environ["FINCORE_DB_PASSWORD"],
+    host="172.19.192.1",
+    port=5432,
+    database="fincore_db"
+)
+
+engine = create_engine(database_url)
 
 def get_db_connection():
-    conn = psycopg.connect(
-        dbname="fincore_db",
-        user="fincore_app",
-        password=os.environ["FINCORE_DB_PASSWORD"],
-        host="172.19.192.1",
-        port=5432,
-        connect_timeout=5,
-        row_factory=dict_row
-    )
-
-    try:
-        yield conn
-    finally:
-        conn.close()
+    with engine.connect() as connection:
+        yield connection

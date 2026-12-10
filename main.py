@@ -40,17 +40,18 @@ active_processes = [0]
 
 def get_database_status(connection: Connection) -> dict:
     try:
-        cursor = connection.execute(text("SELECT 1"))
-        result = cursor.fetchone()
+        result = connection.execute(text("SELECT 1"))
+
         return {
             "status": "connected",
-            "test_query": result[0] if result else None,
+            "test_query": result.scalar()
         }
+
     except Exception as exc:
         return {
             "status": "not connected",
-            "error": str(exc),
-        }   
+            "error": str(exc)
+        } 
 
 @app.middleware("http")
 async def track_active_requests(request: Request, call_next):
