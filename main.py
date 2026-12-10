@@ -1,8 +1,8 @@
 from fastapi import FastAPI, HTTPException, Depends, Request
 from psycopg import Connection
-from sqlalchemy import text
+from sqlalchemy import text, select
 from sqlalchemy.engine import Connection
-from database import get_db_connection
+from database import get_db_connection, transactions
 from pydantic import BaseModel, Field
 import uuid
 import secrets
@@ -87,10 +87,15 @@ def check_api_health(connection: Connection = Depends(get_db_connection)):
     return {"status" : "healthy", "database" : db_info["status"]}
 
 @app.get("/transactions")
-def get_transactions():
-    for row in database.rows:
-        my_transactions.append(row)
-    return my_transactions
+def get_transactions(connection = Depends(get_db_connection)):
+
+    stmt = select(transactions)
+
+    result = connection.execute(stmt)
+
+    rows = result.mappings().all()
+
+    return [dict(row) for row in rows]
      
 # Create a Transaction
 @app.post("/createtransactions", response_model=list[Transaction], status_code=201)
