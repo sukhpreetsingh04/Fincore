@@ -6,7 +6,6 @@ from database import get_db_connection, transactions
 from pydantic import BaseModel, Field
 import uuid
 import secrets
-import database
 
 app = FastAPI()
 
