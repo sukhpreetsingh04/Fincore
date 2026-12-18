@@ -1,9 +1,10 @@
 from fastapi import FastAPI, HTTPException, Depends, Request
 from psycopg import Connection
-from sqlalchemy import text, select
+from sqlalchemy import func, insert, text, select
 from sqlalchemy.engine import Connection
 from database import get_db_connection, transactions
 from pydantic import BaseModel, Field
+from uuid import UUID
 import uuid
 import secrets
 
@@ -12,11 +13,17 @@ app = FastAPI()
 def generate_short_ref() -> str:
     return f"TXN-{secrets.token_hex(3).upper()}"
 
-def find_transaction(identifier: str) -> Transaction:
-    for transaction in my_transactions:
-        if str(transaction["id"]) == identifier or transaction["reference_id"].lower() == identifier.lower():
-            return transaction
-    raise HTTPException(status_code=404, detail="Transaction not found")
+def find_transaction(identifier: str, connection) -> Transaction:
+    try:
+        transaction_id = UUID(identifier)
+        stmt = select(transactions).where(transactions.c.id == transaction_id)
+    except ValueError:
+        stmt = select(transactions).where(func.lower(transactions.c.reference_id) == identifier.lower())
+    result = connection.execute(stmt)
+    row = result.mappings().first()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Transaction not found")
+    return dict(row)
 
 class TransactionCreate(BaseModel):
     amount: float
@@ -64,7 +71,7 @@ async def track_active_requests(request: Request, call_next):
             
     return await call_next(request)
 
-@app.get("/")
+@app.get("/", status_code = 200)
 def root():
     return {
         "application": "Fincore",
@@ -72,7 +79,7 @@ def root():
         "status": "running" if active_processes[0] > 0 else "idle"
     }
     
-@app.get("/db-check")
+@app.get("/db-check", status_code = 200)
 def database_check(connection: Connection = Depends(get_db_connection)):
     db_info = get_database_status(connection)
     return {
@@ -80,12 +87,12 @@ def database_check(connection: Connection = Depends(get_db_connection)):
         "test_query": db_info.get("test_query"),    
     }
 
-@app.get("/health")
+@app.get("/health", status_code = 200)
 def check_api_health(connection: Connection = Depends(get_db_connection)):
     db_info = get_database_status(connection)
     return {"status" : "healthy", "database" : db_info["status"]}
 
-@app.get("/transactions")
+@app.get("/transactions", status_code = 200)
 def get_transactions(connection = Depends(get_db_connection)):
 
     stmt = select(transactions)
@@ -97,20 +104,23 @@ def get_transactions(connection = Depends(get_db_connection)):
     return [dict(row) for row in rows]
      
 # Create a Transaction
-@app.post("/createtransactions", response_model=list[Transaction], status_code=201)
-def create_transactions(transact: list[TransactionCreate]):
+@app.post("/createtransactions", response_model=list[Transaction], status_code = 201)
+def create_transactions(transact: list[TransactionCreate], connection = Depends(get_db_connection)):
     active_processes[0] += 1
     try:
-        new_transactions = [Transaction(**t.model_dump()) for t in transact]
-        my_transactions.extend(new_transactions)
-        return new_transactions
+        new_transactions = [t.model_dump() for t in transact]
+        stmt = insert(transactions).returning(transactions)
+        result = connection.execute(stmt, new_transactions)
+        rows = result.mappings().all()
+        connection.commit()
+        return [Transaction(**row) for row in rows]
     finally:
         active_processes[0] -= 1
 
 # Access a Transaction by it's ID
-@app.get("/transactions/{identifier}", response_model=Transaction)
-def get_transaction(identifier: str):
-    return find_transaction(identifier)
+@app.get("/transactions/{identifier}", response_model = Transaction)
+def get_transaction(identifier: str, connection = Depends(get_db_connection)):
+    return find_transaction(identifier, connection)
 
 # Update specific details of Transaction by it's ID
 @app.patch("/transactions/{identifier}", response_model=Transaction)
